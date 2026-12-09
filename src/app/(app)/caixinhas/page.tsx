@@ -14,22 +14,25 @@ import { getGoalMembers } from "@/services/goals";
 
 import { getMoneyBoxes } from "@/services/money-boxes";
 
-import { createClient } from "@/lib/supabase/server";
+import { getSessionContext } from "@/lib/auth/session";
 
 export default async function MoneyBoxesPage() {
-  const supabase = await createClient();
+  const { supabase, householdId } = await getSessionContext();
 
-  const [boxes, members, accounts] = await Promise.all([
+  const [boxes, members, accounts, goalsResult] = await Promise.all([
     getMoneyBoxes(),
     getGoalMembers(),
     getFinancialAccounts(),
+    supabase
+      .from("goals")
+      .select("id, title:name")
+      .eq("household_id", householdId)
+      .eq("status", "active")
+      .order("name"),
   ]);
 
-  const { data: goals } = await supabase
-    .from("goals")
-    .select("id, title")
-    .eq("status", "active")
-    .order("title");
+  if (goalsResult.error) console.error("[caixinhas] erro ao carregar metas", goalsResult.error);
+  const goals = goalsResult.data;
 
   const total = boxes.reduce((sum, box) => sum + box.balance, 0);
 

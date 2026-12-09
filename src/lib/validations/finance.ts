@@ -27,32 +27,6 @@ export const accountSchema = z.object({
   autoPaymentAccountId: z.string().uuid().nullable().optional(),
 });
 
-export const incomeSchema = z.object({
-  userId: z.string().uuid(),
-
-  accountId: z.string().uuid().nullable().optional(),
-
-  incomeType: z.enum([
-    "salary",
-    "meal_voucher",
-    "food_voucher",
-    "bonus",
-    "freelance",
-    "commission",
-    "other",
-  ]),
-
-  description: z.string().trim().min(2),
-
-  amount: z.coerce.number().positive(),
-
-  receivedDate: z.string().min(1),
-
-  recurring: z.boolean(),
-
-  dayOfMonth: z.coerce.number().int().min(1).max(31).optional(),
-});
-
 export const creditCardSettingsSchema = z
   .object({
     cardId: z.uuid(),

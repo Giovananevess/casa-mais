@@ -81,7 +81,7 @@ function StatusIcon({ status, card }: { status: MonthBill["status"] | "empty"; c
 }
 
 /** Campo de valor que vira input ao clicar no lápis. */
-function AmountEditor({
+export function AmountEditor({
   amount,
   editable,
   onSave,

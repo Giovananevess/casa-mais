@@ -1,9 +1,10 @@
 "use server";
 
 import { dbError, fail, invalid, ok, withSession, type ActionResult } from "@/lib/actions";
-import { belongsToHousehold, isHouseholdMember } from "@/lib/auth/ownership";
+import { isHouseholdMember } from "@/lib/auth/ownership";
 import { revalidateAreas } from "@/lib/revalidate";
-import { accountSchema, incomeSchema } from "@/lib/validations/finance";
+import { accountSchema } from "@/lib/validations/finance";
+import { simpleCardSchema, type SimpleCardInput } from "@/lib/validations/income";
 
 const BENEFIT_TYPES = new Set(["meal_voucher", "food_voucher"]);
 
@@ -23,7 +24,7 @@ export async function createFinancialAccountAction(input: unknown): Promise<Acti
   }
 
   return withSession(async (context) => {
-    const { supabase, user, householdId } = context;
+    const { supabase, householdId } = context;
 
     if (values.ownerUserId && !(await isHouseholdMember(context, values.ownerUserId))) {
       return fail("O titular precisa ser um membro da casa.");
@@ -59,7 +60,6 @@ export async function createFinancialAccountAction(input: unknown): Promise<Acti
         isCreditCard && values.autoPayment ? values.autoPaymentAccountId || null : null,
       is_benefit: BENEFIT_TYPES.has(values.accountType),
       is_active: true,
-      created_by: user.id,
     });
 
     if (error) return dbError(error, "Não foi possível criar a conta financeira.");
@@ -69,68 +69,37 @@ export async function createFinancialAccountAction(input: unknown): Promise<Acti
   });
 }
 
-export async function createIncomeAction(input: unknown): Promise<ActionResult> {
-  const parsed = incomeSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error, "Revise os dados da receita.");
+/** Cadastro simplificado de cartão: nome, de quem é e dia do vencimento. */
+export async function createCardAction(input: SimpleCardInput): Promise<ActionResult> {
+  const parsed = simpleCardSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error, "Revise os dados do cartão.");
 
   const values = parsed.data;
-  const isBenefit = BENEFIT_TYPES.has(values.incomeType);
 
   return withSession(async (context) => {
-    const { supabase } = context;
+    const { supabase, householdId } = context;
 
-    const [memberOk, accountOk] = await Promise.all([
-      isHouseholdMember(context, values.userId),
-      values.accountId ? belongsToHousehold(context, "accounts", values.accountId) : true,
-    ]);
-
-    if (!memberOk) return fail("Quem recebeu precisa ser um membro da casa.");
-    if (!accountOk) return fail("Conta financeira não encontrada.");
-
-    let recurringIncomeId: string | null = null;
-
-    if (values.recurring) {
-      const { data, error } = await supabase.rpc("create_recurring_income", {
-        p_user_id: values.userId,
-        p_account_id: values.accountId || null,
-        p_income_type: values.incomeType,
-        p_description: values.description,
-        p_amount: values.amount,
-        p_day_of_month: values.dayOfMonth ?? Number(values.receivedDate.slice(8, 10)),
-        p_is_benefit: isBenefit,
-        p_start_date: values.receivedDate,
-        p_end_date: null,
-      });
-
-      if (error?.code === "23505") {
-        return fail(
-          "Já existe uma receita recorrente igual para essa pessoa. Edite a recorrência em Configurações.",
-        );
-      }
-
-      if (error) return dbError(error, "Não foi possível criar a receita recorrente.");
-
-      recurringIncomeId = data ? String(data) : null;
+    if (!(await isHouseholdMember(context, values.ownerId))) {
+      return fail("Escolha alguém da casa.", { ownerId: ["Escolha de quem é o cartão."] });
     }
 
-    const { error } = await supabase.rpc("create_household_income", {
-      p_user_id: values.userId,
-      p_account_id: values.accountId || null,
-      p_income_type: values.incomeType,
-      p_description: values.description,
-      p_amount: values.amount,
-      p_received_date: values.receivedDate,
-      p_is_benefit: isBenefit,
-      p_recurring_income_id: recurringIncomeId,
+    const { error } = await supabase.from("accounts").insert({
+      household_id: householdId,
+      name: values.name,
+      account_type: "credit_card",
+      owner_user_id: values.ownerId,
+      initial_balance: 0,
+      current_balance: 0,
+      closing_day: values.closingDay,
+      due_day: values.dueDay,
+      auto_payment: false,
+      is_benefit: false,
+      is_active: true,
     });
 
-    if (error) return dbError(error, "Não foi possível cadastrar a receita.");
+    if (error) return dbError(error, "Não foi possível salvar o cartão.");
 
-    revalidateAreas("finance");
-    return ok(
-      values.recurring
-        ? "Receita cadastrada e recorrência mensal criada."
-        : "Receita cadastrada com sucesso.",
-    );
+    revalidateAreas("finance", "expenses");
+    return ok(`Cartão ${values.name} cadastrado. Agora é só lançar a fatura.`);
   });
 }

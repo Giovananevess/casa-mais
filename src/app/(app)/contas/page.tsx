@@ -4,11 +4,12 @@ import { CreditCard, Repeat, Settings2, StickyNote } from "lucide-react";
 import { BillRow, InvoiceRow } from "@/components/bills/bill-row";
 import { MonthSwitcher } from "@/components/bills/month-switcher";
 import { NewBillDialog } from "@/components/bills/new-bill-dialog";
+import { NewCardDialog } from "@/components/bills/new-card-dialog";
 import { OwnerSummary } from "@/components/bills/owner-summary";
 import { Button } from "@/components/ui/button";
+import { EmptyState, PageSection } from "@/components/layout/page-section";
 import { getSessionContext } from "@/lib/auth/session";
 import { normalizeMonthValue } from "@/lib/calendar";
-import { formatCurrency } from "@/lib/currency";
 import { getMonthBills } from "@/services/bills";
 import type { MonthBill } from "@/types/expenses";
 
@@ -18,55 +19,6 @@ type PageProps = {
 
 function sum(bills: MonthBill[]) {
   return bills.reduce((total, bill) => total + bill.amount, 0);
-}
-
-function Section({
-  icon: Icon,
-  title,
-  hint,
-  total,
-  action,
-  children,
-}: {
-  icon: typeof CreditCard;
-  title: string;
-  hint: string;
-  total?: number;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-xl">
-            <Icon className="size-4" />
-          </div>
-          <div>
-            <h2 className="leading-tight font-semibold">
-              {title}
-              {total !== undefined && total > 0 && (
-                <span className="text-muted-foreground ml-2 text-sm font-normal tabular-nums">
-                  {formatCurrency(total)}
-                </span>
-              )}
-            </h2>
-            <p className="text-muted-foreground text-xs">{hint}</p>
-          </div>
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="text-muted-foreground rounded-2xl border border-dashed p-5 text-center text-sm">
-      {children}
-    </div>
-  );
 }
 
 export default async function ContasDoMesPage({ searchParams }: PageProps) {
@@ -93,31 +45,34 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
 
       <OwnerSummary data={data} />
 
-      <Section
+      <PageSection
         icon={CreditCard}
         title="Cartões"
         hint="Digite o total da fatura que vence neste mês."
         total={sum(data.cards.flatMap((card) => (card.invoice ? [card.invoice] : [])))}
         action={
-          <Button
-            nativeButton={false}
-            size="sm"
-            variant="ghost"
-            render={<Link href="/contas-financeiras" />}
-          >
-            <Settings2 />
-            Gerenciar cartões
-          </Button>
+          <div className="flex items-center gap-1">
+            {data.cards.length > 0 && (
+              <Button
+                nativeButton={false}
+                size="sm"
+                variant="ghost"
+                className="text-muted-foreground"
+                render={<Link href="/contas-financeiras" />}
+              >
+                <Settings2 />
+                Editar cartões
+              </Button>
+            )}
+            <NewCardDialog members={members} currentUserId={user.id} />
+          </div>
         }
       >
         {data.cards.length === 0 ? (
-          <Empty>
-            Nenhum cartão cadastrado.{" "}
-            <Link href="/contas-financeiras" className="text-primary font-medium underline">
-              Cadastre o cartão de vocês
-            </Link>{" "}
-            para lançar a fatura todo mês.
-          </Empty>
+          <EmptyState>
+            Nenhum cartão ainda. Clique em <strong>Novo cartão</strong>: só precisa do nome, de quem
+            é e do dia que vence.
+          </EmptyState>
         ) : (
           <ul className="space-y-2">
             {data.cards.map((card) => (
@@ -131,19 +86,19 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
             ))}
           </ul>
         )}
-      </Section>
+      </PageSection>
 
-      <Section
+      <PageSection
         icon={Repeat}
         title="Contas fixas"
         hint="Aparecem sozinhas todo mês. Se o valor mudar, é só clicar nele."
         total={sum(data.fixed)}
       >
         {data.fixed.length === 0 ? (
-          <Empty>
+          <EmptyState>
             Nenhuma conta fixa ainda. Use <strong>Nova conta</strong> para cadastrar aluguel,
             faculdade, água, energia…
-          </Empty>
+          </EmptyState>
         ) : (
           <ul className="space-y-2">
             {data.fixed.map((bill) => (
@@ -151,10 +106,10 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
             ))}
           </ul>
         )}
-      </Section>
+      </PageSection>
 
       {data.others.length > 0 && (
-        <Section
+        <PageSection
           icon={StickyNote}
           title="Outras contas"
           hint="Parcelas e contas que aparecem só neste mês."
@@ -165,7 +120,7 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
               <BillRow key={bill.id} bill={bill} members={members} currentUserId={user.id} />
             ))}
           </ul>
-        </Section>
+        </PageSection>
       )}
     </div>
   );

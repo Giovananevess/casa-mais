@@ -1,0 +1,41 @@
+import { z } from "zod";
+
+import { isIsoDate } from "@/lib/dates";
+
+export const INCOME_KINDS = ["salary", "meal_voucher", "food_voucher", "other"] as const;
+export type IncomeKind = (typeof INCOME_KINDS)[number];
+
+/** Vale-refeição e vale-alimentação contam como benefício, não dinheiro. */
+export const BENEFIT_KINDS: ReadonlySet<string> = new Set(["meal_voucher", "food_voucher"]);
+
+const amount = z
+  .number("Informe o valor.")
+  .positive("O valor deve ser maior que zero.")
+  .max(99_999_999, "O valor informado é muito alto.");
+
+export const simpleIncomeSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome da receita.").max(100, "Nome muito longo."),
+  kind: z.enum(INCOME_KINDS),
+  amount,
+  date: z.string().refine(isIsoDate, "Informe a data em que cai."),
+  ownerId: z.uuid("Escolha quem recebe."),
+  repeats: z.boolean(),
+});
+
+export type SimpleIncomeInput = z.input<typeof simpleIncomeSchema>;
+
+export const incomeAmountSchema = z.object({
+  incomeId: z.uuid(),
+  amount,
+});
+
+const day = (message: string) => z.number(message).int(message).min(1, message).max(31, message);
+
+export const simpleCardSchema = z.object({
+  name: z.string().trim().min(2, "Dê um nome ao cartão, ex.: Nubank.").max(60, "Nome muito longo."),
+  ownerId: z.uuid("Escolha de quem é o cartão."),
+  dueDay: day("Informe o dia do vencimento (1 a 31)."),
+  closingDay: day("Dia de fechamento inválido (1 a 31).").nullable(),
+});
+
+export type SimpleCardInput = z.input<typeof simpleCardSchema>;
