@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isIsoDate } from "@/lib/dates";
+import { isIsoDate, isIsoMonth } from "@/lib/dates";
 
 export const INCOME_KINDS = ["salary", "meal_voucher", "food_voucher", "other"] as const;
 export type IncomeKind = (typeof INCOME_KINDS)[number];
@@ -51,3 +51,13 @@ export const simpleCardSchema = z.object({
 });
 
 export type SimpleCardInput = z.input<typeof simpleCardSchema>;
+
+export const openingBalanceSchema = z.object({
+  amount: z
+    .number("Informe quanto sobrou.")
+    .min(-99_999_999, "Valor inválido.")
+    .max(99_999_999, "O valor informado é muito alto."),
+  month: z.string().refine(isIsoMonth, "Mês inválido."),
+});
+
+export type OpeningBalanceInput = z.input<typeof openingBalanceSchema>;

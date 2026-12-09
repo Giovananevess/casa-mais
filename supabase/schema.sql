@@ -307,6 +307,8 @@ CREATE TABLE public.household_finance_settings (
   household_id uuid NOT NULL,
   auto_process_finances boolean NOT NULL DEFAULT true,
   separate_benefits_from_cash boolean NOT NULL DEFAULT true,
+  opening_balance numeric NOT NULL DEFAULT 0,
+  opening_month date,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT household_finance_settings_pkey PRIMARY KEY (household_id),

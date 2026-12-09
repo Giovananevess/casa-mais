@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { incomeKindFromName, simpleCardSchema, simpleIncomeSchema } from "@/lib/validations/income";
+import { computeCarryIn } from "@/services/carryover";
 import { summarizeIncome, toMonthIncome } from "@/services/income";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -92,5 +93,17 @@ describe("incomeKindFromName", () => {
     expect(incomeKindFromName("Salário")).toBe("salary");
     expect(incomeKindFromName("Freelance")).toBe("other");
     expect(incomeKindFromName("Valéria pagou")).toBe("other");
+  });
+});
+
+describe("computeCarryIn", () => {
+  it("soma saldo inicial e salários e desconta contas", () => {
+    expect(
+      computeCarryIn(3000, [{ amount: "9400.00" }], [{ amount: 8000 }, { amount: "2500.50" }]),
+    ).toBe(1899.5);
+  });
+
+  it("pode ficar negativo quando as contas passam de tudo", () => {
+    expect(computeCarryIn(500, [{ amount: 1000 }], [{ amount: 2000 }])).toBe(-500);
   });
 });

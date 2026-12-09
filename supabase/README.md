@@ -5,6 +5,7 @@
 | `schema.sql`                                       | Referência das tabelas do schema `public` (exportado em 2026-11-12). Só leitura, não execute.    |
 | `migrations/20261112000000_alinhar_schema_com_app.sql` | Corrige incompatibilidades entre banco e app e adiciona índices. **Aplicada em 09/12/2026.** |
 | `migrations/20261112010000_corrigir_rls.sql`       | Fecha políticas de RLS que deixavam dados de todas as casas abertos. **Aplicada em 09/12/2026.** |
+| `migrations/20261209000000_sobra_do_mes_anterior.sql` | Guarda quanto sobrou antes de começar a contar (sobra que passa de um mês para o outro). **Aplicada em 09/12/2026.** |
 
 Ainda faltam no repositório as **funções (RPC) e os triggers**. Veja "Exportar o que falta" abaixo.
 

@@ -4,18 +4,29 @@ import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import type { MonthBillsData } from "@/types/expenses";
 import type { MonthIncomeData } from "@/types/income";
+import type { CarryOver } from "@/services/carryover";
+
+import { OpeningBalanceDialog } from "./opening-balance-dialog";
 
 export function OwnerSummary({
   data,
   income,
   month,
+  carry: carryOver,
 }: {
   data: MonthBillsData;
   income: MonthIncomeData["totals"];
   month: string;
+  carry: CarryOver | null;
 }) {
+  const configured = Boolean(carryOver);
+  const carry = carryOver?.beforeStart ? null : carryOver;
   const { totals, owners } = data;
-  const left = income.cash - totals.total;
+  const carryIn = carry?.carryIn ?? 0;
+  const monthResult = income.cash - totals.total;
+  const left = carryIn + monthResult;
+  // Parte das contas que os salários não cobrem e sai do que sobrou antes.
+  const fromSavings = carry && monthResult < 0 ? Math.min(-monthResult, Math.max(carryIn, 0)) : 0;
   const progress = totals.total > 0 ? Math.round((totals.paid / totals.total) * 100) : 0;
 
   return (
@@ -80,12 +91,34 @@ export function OwnerSummary({
           ))}
         </div>
       )}
-      <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border p-3 text-center text-sm">
+      <div
+        className={cn(
+          "mt-5 grid gap-2 rounded-2xl border p-3 text-center text-sm",
+          carry ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3",
+        )}
+      >
+        {carry && (
+          <div className="p-1">
+            <p className="text-muted-foreground text-xs">
+              Sobrou antes{" "}
+              {carry.openingMonth === month && (
+                <OpeningBalanceDialog
+                  month={month}
+                  openingMonth={carry.openingMonth}
+                  openingBalance={carry.openingBalance}
+                />
+              )}
+            </p>
+            <p className="font-semibold tabular-nums">{formatCurrency(carryIn)}</p>
+          </div>
+        )}
         <Link
           href={`/receitas?month=${month}`}
           className="hover:bg-muted rounded-xl p-1 transition"
         >
-          <p className="text-muted-foreground text-xs">Salários do mês</p>
+          <p className="text-muted-foreground text-xs">
+            {carry ? "+ Salários" : "Salários do mês"}
+          </p>
           <p className="font-semibold tabular-nums">{formatCurrency(income.cash)}</p>
         </Link>
         <div className="p-1">
@@ -106,11 +139,30 @@ export function OwnerSummary({
           </p>
         </div>
       </div>
-      {income.benefits > 0 && (
-        <p className="text-muted-foreground mt-2 text-center text-xs">
-          + {formatCurrency(income.benefits)} em vales (refeição e alimentação), fora dessa conta.
-        </p>
-      )}
+
+      <div className="text-muted-foreground mt-2 space-y-1 text-center text-xs">
+        {fromSavings > 0 && (
+          <p className="font-medium text-amber-700 dark:text-amber-300">
+            As contas passam dos salários: {formatCurrency(fromSavings)} vão sair do que sobrou
+            antes.
+          </p>
+        )}
+        {left < 0 && (
+          <p className="font-medium text-red-700 dark:text-red-300">
+            Faltam {formatCurrency(-left)} para fechar o mês.
+          </p>
+        )}
+        {income.benefits > 0 && (
+          <p>
+            + {formatCurrency(income.benefits)} em vales (refeição e alimentação), fora dessa conta.
+          </p>
+        )}
+        {!configured && (
+          <div className="pt-1">
+            <OpeningBalanceDialog month={month} />
+          </div>
+        )}
+      </div>
     </section>
   );
 }

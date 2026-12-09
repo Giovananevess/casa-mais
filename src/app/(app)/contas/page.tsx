@@ -11,6 +11,7 @@ import { EmptyState, PageSection } from "@/components/layout/page-section";
 import { getSessionContext } from "@/lib/auth/session";
 import { normalizeMonthValue } from "@/lib/calendar";
 import { getMonthBills } from "@/services/bills";
+import { getCarryOver } from "@/services/carryover";
 import { getMonthIncome } from "@/services/income";
 import type { MonthBill } from "@/types/expenses";
 
@@ -26,10 +27,11 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
   const { month: monthParam } = await searchParams;
   const month = normalizeMonthValue(monthParam);
 
-  const [{ user }, data, income] = await Promise.all([
+  const [{ user }, data, income, carry] = await Promise.all([
     getSessionContext(),
     getMonthBills(month),
     getMonthIncome(month),
+    getCarryOver(month),
   ]);
   const { members } = data;
 
@@ -48,7 +50,7 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
         </div>
       </section>
 
-      <OwnerSummary data={data} income={income.totals} month={month} />
+      <OwnerSummary data={data} income={income.totals} month={month} carry={carry} />
 
       <PageSection
         icon={CreditCard}

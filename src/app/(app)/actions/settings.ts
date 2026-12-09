@@ -9,6 +9,8 @@ import {
   financePreferencesSchema,
   recurringIncomeSettingsSchema,
 } from "@/lib/validations/finance";
+import { openingBalanceSchema, type OpeningBalanceInput } from "@/lib/validations/income";
+import { firstDayOfMonth } from "@/lib/dates";
 
 export async function updateCreditCardAction(
   input: z.input<typeof creditCardSettingsSchema>,
@@ -108,5 +110,33 @@ export async function updateFinancePreferencesAction(
 
     revalidateAreas("settings");
     return ok("Preferências atualizadas.");
+  });
+}
+
+/**
+ * Define quanto dinheiro já tinha sobrado antes de `month`. A partir daí, a
+ * sobra de cada mês passa sozinha para o mês seguinte.
+ */
+export async function setOpeningBalanceAction(input: OpeningBalanceInput): Promise<ActionResult> {
+  const parsed = openingBalanceSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error, "Revise o valor.");
+
+  const { amount, month } = parsed.data;
+
+  return withSession(async ({ supabase, householdId }) => {
+    const { error } = await supabase.from("household_finance_settings").upsert(
+      {
+        household_id: householdId,
+        opening_balance: amount,
+        opening_month: firstDayOfMonth(month),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "household_id" },
+    );
+
+    if (error) return dbError(error, "Não foi possível salvar o que sobrou.");
+
+    revalidateAreas("expenses", "finance", "settings");
+    return ok("Sobra do mês anterior salva.");
   });
 }
