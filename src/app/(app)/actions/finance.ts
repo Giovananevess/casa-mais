@@ -1,11 +1,9 @@
 "use server";
 
-import type { z } from "zod";
-
 import { dbError, fail, invalid, ok, withSession, type ActionResult } from "@/lib/actions";
 import { belongsToHousehold, isHouseholdMember } from "@/lib/auth/ownership";
 import { revalidateAreas } from "@/lib/revalidate";
-import { accountSchema, creditCardInvoiceSchema, incomeSchema } from "@/lib/validations/finance";
+import { accountSchema, incomeSchema } from "@/lib/validations/finance";
 
 const BENEFIT_TYPES = new Set(["meal_voucher", "food_voucher"]);
 
@@ -134,33 +132,5 @@ export async function createIncomeAction(input: unknown): Promise<ActionResult> 
         ? "Receita cadastrada e recorrência mensal criada."
         : "Receita cadastrada com sucesso.",
     );
-  });
-}
-
-export async function createCreditCardInvoiceAction(
-  input: z.input<typeof creditCardInvoiceSchema>,
-): Promise<ActionResult<{ expenseId: string | null }>> {
-  const parsed = creditCardInvoiceSchema.safeParse(input);
-  if (!parsed.success) {
-    return fail(parsed.error.issues[0]?.message ?? "Revise os dados da fatura.");
-  }
-
-  const values = parsed.data;
-
-  return withSession(async (context) => {
-    if (!(await belongsToHousehold(context, "accounts", values.creditCardId))) {
-      return fail("Cartão não encontrado.");
-    }
-
-    const { data, error } = await context.supabase.rpc("create_credit_card_invoice", {
-      p_credit_card_id: values.creditCardId,
-      p_reference_month: `${values.referenceMonth}-01`,
-      p_amount: values.amount,
-    });
-
-    if (error) return dbError(error, "Não foi possível cadastrar a fatura.");
-
-    revalidateAreas("expenses");
-    return ok("Fatura cadastrada com sucesso.", { expenseId: data ? String(data) : null });
   });
 }

@@ -30,7 +30,7 @@ export async function getFinancialInsights(): Promise<FinancialInsight[]> {
       description: `Ainda existem ${formatCurrency(
         Number(currentSummary.pending),
       )} em contas pendentes neste mês.`,
-      href: "/calendario",
+      href: "/contas",
     });
   }
 

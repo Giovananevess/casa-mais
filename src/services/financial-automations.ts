@@ -3,12 +3,14 @@ import { getHouseholdContext } from "@/services/household-context";
 
 type FinancialAutomationResult = {
   incomesGenerated: number;
+  expensesGenerated: number;
   paymentsProcessed: number;
 };
 
 function emptyResult(): FinancialAutomationResult {
   return {
     incomesGenerated: 0,
+    expensesGenerated: 0,
     paymentsProcessed: 0,
   };
 }
@@ -50,8 +52,13 @@ export async function runFinancialAutomations(): Promise<FinancialAutomationResu
      * =====================================================
      */
 
-    const [recurringIncome, autoPayments] = await Promise.all([
+    const [recurringIncome, recurringExpenses, autoPayments] = await Promise.all([
       supabase.rpc("generate_recurring_incomes", {
+        p_reference_month: referenceMonth,
+      }),
+
+      // Contas fixas (faculdade, água, energia...) do mês corrente.
+      supabase.rpc("generate_recurring_expenses", {
         p_reference_month: referenceMonth,
       }),
 
@@ -68,6 +75,10 @@ export async function runFinancialAutomations(): Promise<FinancialAutomationResu
       console.error("Erro ao gerar receitas recorrentes:", recurringIncome.error);
     }
 
+    if (recurringExpenses.error) {
+      console.error("Erro ao gerar contas fixas:", recurringExpenses.error);
+    }
+
     if (autoPayments.error) {
       console.error("Erro ao processar pagamentos automáticos:", autoPayments.error);
     }
@@ -78,6 +89,8 @@ export async function runFinancialAutomations(): Promise<FinancialAutomationResu
      */
     return {
       incomesGenerated: recurringIncome.error ? 0 : Number(recurringIncome.data ?? 0),
+
+      expensesGenerated: recurringExpenses.error ? 0 : Number(recurringExpenses.data ?? 0),
 
       paymentsProcessed: autoPayments.error ? 0 : Number(autoPayments.data ?? 0),
     };

@@ -13,9 +13,8 @@ import { UpcomingExpenses } from "@/components/dashboard/upcoming-expenses";
 import { FinancialTimeline } from "@/components/dashboard/financial-timeline";
 import { FinancialInsights } from "@/components/dashboard/financial-insights";
 import { measure } from "@/lib/performance";
-import { FinancialAutomationTrigger } from "@/components/finance/financial-automation-trigger";
 
-import { NewExpenseDialog } from "@/components/expenses/new-expense-dialog";
+import { NewBillDialog } from "@/components/bills/new-bill-dialog";
 
 import { formatCurrency } from "@/lib/currency";
 
@@ -132,10 +131,8 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      <FinancialAutomationTrigger />
-
       <section className="flex justify-end">
-        <NewExpenseDialog options={expenseOptions} />
+        <NewBillDialog members={expenseOptions.members} currentUserId={user.id} />
       </section>
       <DashboardHero
         name={name}

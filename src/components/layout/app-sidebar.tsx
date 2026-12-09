@@ -1,63 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { Banknote } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
-  CalendarDays,
+  Banknote,
   ChartNoAxesCombined,
-  CreditCard,
   Goal,
   HouseHeart,
   LayoutDashboard,
+  PiggyBank,
+  ReceiptText,
   Settings,
   Sparkles,
-  PiggyBank,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const navigation = [
-  {
-    name: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    name: "Caixinhas",
-    href: "/caixinhas",
-    icon: PiggyBank,
-  },
-  {
-    name: "Receitas",
-    href: "/receitas",
-    icon: Banknote,
-  },
-  {
-    name: "Contas",
-    href: "/contas",
-    icon: CreditCard,
-  },
-  {
-    name: "Calendário",
-    href: "/calendario",
-    icon: CalendarDays,
-  },
-  {
-    name: "Histórico",
-    href: "/historico",
-    icon: ChartNoAxesCombined,
-  },
-  {
-    name: "Metas",
-    href: "/metas",
-    icon: Goal,
-  },
-  {
-    name: "Configurações",
-    href: "/configuracoes",
-    icon: Settings,
-  },
+  { name: "Início", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Contas do mês", href: "/contas", icon: ReceiptText },
+  { name: "Receitas", href: "/receitas", icon: Banknote },
+  { name: "Metas", href: "/metas", icon: Goal },
+  { name: "Caixinhas", href: "/caixinhas", icon: PiggyBank },
+  { name: "Histórico", href: "/historico", icon: ChartNoAxesCombined },
+  { name: "Configurações", href: "/configuracoes", icon: Settings },
 ];
 
 type AppSidebarProps = {

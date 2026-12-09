@@ -83,3 +83,49 @@ export type RecurringExpenseListItem = {
   end_date: string | null;
   is_active: boolean;
 };
+
+/* --------------------------------------------------------------------------
+ * Contas do mês (tela simplificada)
+ * ------------------------------------------------------------------------ */
+
+export type BillKind = "card" | "fixed" | "other";
+
+export type MonthBill = {
+  id: string;
+  kind: BillKind;
+  title: string;
+  amount: number;
+  due_date: string;
+  status: "pending" | "paid" | "overdue";
+  owner_id: string | null;
+  owner_name: string | null;
+  recurring_expense_id: string | null;
+  credit_card_id: string | null;
+  category: string | null;
+};
+
+export type MonthCard = {
+  id: string;
+  name: string;
+  owner_id: string | null;
+  due_day: number | null;
+  invoice: MonthBill | null;
+};
+
+export type OwnerSummary = {
+  owner_id: string | null;
+  name: string;
+  total: number;
+  paid: number;
+  open: number;
+};
+
+export type MonthBillsData = {
+  month: string;
+  cards: MonthCard[];
+  fixed: MonthBill[];
+  others: MonthBill[];
+  owners: OwnerSummary[];
+  members: HouseholdMember[];
+  totals: { total: number; paid: number; open: number; overdue: number };
+};

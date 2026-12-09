@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { FinancialAutomationTrigger } from "@/components/finance/financial-automation-trigger";
 import { NoHousehold } from "@/components/layout/no-household";
 import { AuthError, getSessionContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +43,8 @@ export default async function AuthenticatedLayout({
 
   return (
     <div className="bg-muted/15 min-h-screen">
+      <FinancialAutomationTrigger />
+
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r lg:block">
         <AppSidebar />
       </aside>

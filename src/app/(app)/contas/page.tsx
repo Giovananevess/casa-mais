@@ -1,112 +1,172 @@
-import { CircleDollarSign, ReceiptText } from "lucide-react";
+import Link from "next/link";
+import { CreditCard, Repeat, Settings2, StickyNote } from "lucide-react";
 
-import { ExpensesList } from "@/components/expenses/expenses-list";
-import { GenerateRecurringButton } from "@/components/expenses/generate-recurring-button";
-import { InstallmentsDialog } from "@/components/expenses/installments-dialog";
-import { NewExpenseDialog } from "@/components/expenses/new-expense-dialog";
-import { RecurringExpenseDialog } from "@/components/expenses/recurring-expense-dialog";
-import { CreditCardInvoiceDialog } from "@/components/expenses/credit-card-invoice-dialog";
-
-import { getCreditCards } from "@/services/finance";
-
+import { BillRow, InvoiceRow } from "@/components/bills/bill-row";
+import { MonthSwitcher } from "@/components/bills/month-switcher";
+import { NewBillDialog } from "@/components/bills/new-bill-dialog";
+import { OwnerSummary } from "@/components/bills/owner-summary";
+import { Button } from "@/components/ui/button";
+import { getSessionContext } from "@/lib/auth/session";
+import { normalizeMonthValue } from "@/lib/calendar";
 import { formatCurrency } from "@/lib/currency";
+import { getMonthBills } from "@/services/bills";
+import type { MonthBill } from "@/types/expenses";
 
-import { getExpenseFormOptions, getExpenses } from "@/services/expenses";
+type PageProps = {
+  searchParams: Promise<{ month?: string }>;
+};
 
-export default async function ExpensesPage() {
-  const [expenses, options, creditCards] = await Promise.all([
-    getExpenses(),
-    getExpenseFormOptions(),
-    getCreditCards(),
-  ]);
+function sum(bills: MonthBill[]) {
+  return bills.reduce((total, bill) => total + bill.amount, 0);
+}
 
-  /*
-   * O resumo continua usando todas
-   * as despesas individuais.
-   *
-   * O agrupamento das compras parceladas
-   * é somente visual dentro de ExpensesList.
-   */
-  const total = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+function Section({
+  icon: Icon,
+  title,
+  hint,
+  total,
+  action,
+  children,
+}: {
+  icon: typeof CreditCard;
+  title: string;
+  hint: string;
+  total?: number;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <div className="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-xl">
+            <Icon className="size-4" />
+          </div>
+          <div>
+            <h2 className="leading-tight font-semibold">
+              {title}
+              {total !== undefined && total > 0 && (
+                <span className="text-muted-foreground ml-2 text-sm font-normal tabular-nums">
+                  {formatCurrency(total)}
+                </span>
+              )}
+            </h2>
+            <p className="text-muted-foreground text-xs">{hint}</p>
+          </div>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
 
-  const pending = expenses
-    .filter((expense) => expense.status === "pending" || expense.status === "overdue")
-    .reduce((sum, expense) => sum + Number(expense.amount), 0);
+function Empty({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="text-muted-foreground rounded-2xl border border-dashed p-5 text-center text-sm">
+      {children}
+    </div>
+  );
+}
+
+export default async function ContasDoMesPage({ searchParams }: PageProps) {
+  const { month: monthParam } = await searchParams;
+  const month = normalizeMonthValue(monthParam);
+
+  const [{ user }, data] = await Promise.all([getSessionContext(), getMonthBills(month)]);
+  const { members } = data;
 
   return (
     <div className="space-y-8 pb-8">
-      {/* ==================================================
-          CABEÇALHO
-         ================================================== */}
-
-      <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-primary text-sm font-medium">Controle mensal</p>
-
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Contas da casa</h1>
-
-          <p className="text-muted-foreground mt-2">
-            Cadastre e acompanhe todas as despesas de vocês.
+          <h1 className="text-3xl font-semibold tracking-tight">Contas do mês</h1>
+          <p className="text-muted-foreground mt-1">
+            Fatura dos cartões e contas fixas, de cada um, num lugar só.
           </p>
         </div>
-
-        {/* ==================================================
-            AÇÕES
-           ================================================== */}
-
-        <div className="flex flex-wrap justify-end gap-3">
-          <GenerateRecurringButton />
-
-          <RecurringExpenseDialog options={options} />
-
-          <InstallmentsDialog options={options} />
-
-          {/* NOVA FATURA DO CARTÃO */}
-          <CreditCardInvoiceDialog cards={creditCards} />
-
-          <NewExpenseDialog options={options} />
+        <div className="flex flex-wrap items-center gap-3">
+          <MonthSwitcher month={month} basePath="/contas" />
+          <NewBillDialog members={members} currentUserId={user.id} month={month} />
         </div>
       </section>
 
-      {/* ==================================================
-          RESUMO
-         ================================================== */}
+      <OwnerSummary data={data} />
 
-      <section className="grid gap-4 sm:grid-cols-2">
-        <article className="bg-card rounded-3xl border p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-muted-foreground text-sm">Total cadastrado</p>
+      <Section
+        icon={CreditCard}
+        title="Cartões"
+        hint="Digite o total da fatura de cada cartão quando ela fechar."
+        total={sum(data.cards.flatMap((card) => (card.invoice ? [card.invoice] : [])))}
+        action={
+          <Button
+            nativeButton={false}
+            size="sm"
+            variant="ghost"
+            render={<Link href="/contas-financeiras" />}
+          >
+            <Settings2 />
+            Gerenciar cartões
+          </Button>
+        }
+      >
+        {data.cards.length === 0 ? (
+          <Empty>
+            Nenhum cartão cadastrado.{" "}
+            <Link href="/contas-financeiras" className="text-primary font-medium underline">
+              Cadastre o cartão de vocês
+            </Link>{" "}
+            para lançar a fatura todo mês.
+          </Empty>
+        ) : (
+          <ul className="space-y-2">
+            {data.cards.map((card) => (
+              <InvoiceRow
+                key={card.id}
+                card={card}
+                month={month}
+                members={members}
+                currentUserId={user.id}
+              />
+            ))}
+          </ul>
+        )}
+      </Section>
 
-              <p className="mt-3 text-2xl font-semibold">{formatCurrency(total)}</p>
-            </div>
+      <Section
+        icon={Repeat}
+        title="Contas fixas"
+        hint="Aparecem sozinhas todo mês. Se o valor mudar, é só clicar nele."
+        total={sum(data.fixed)}
+      >
+        {data.fixed.length === 0 ? (
+          <Empty>
+            Nenhuma conta fixa ainda. Use <strong>Nova conta</strong> para cadastrar aluguel,
+            faculdade, água, energia…
+          </Empty>
+        ) : (
+          <ul className="space-y-2">
+            {data.fixed.map((bill) => (
+              <BillRow key={bill.id} bill={bill} members={members} currentUserId={user.id} />
+            ))}
+          </ul>
+        )}
+      </Section>
 
-            <div className="bg-primary/10 text-primary flex size-11 items-center justify-center rounded-2xl">
-              <CircleDollarSign className="size-5" />
-            </div>
-          </div>
-        </article>
-
-        <article className="bg-card rounded-3xl border p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-muted-foreground text-sm">Pendente</p>
-
-              <p className="mt-3 text-2xl font-semibold">{formatCurrency(pending)}</p>
-            </div>
-
-            <div className="flex size-11 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-700">
-              <ReceiptText className="size-5" />
-            </div>
-          </div>
-        </article>
-      </section>
-
-      {/* ==================================================
-          LISTA DE CONTAS
-         ================================================== */}
-
-      <ExpensesList expenses={expenses} options={options} />
+      {data.others.length > 0 && (
+        <Section
+          icon={StickyNote}
+          title="Outras contas"
+          hint="Contas que aparecem só neste mês."
+          total={sum(data.others)}
+        >
+          <ul className="space-y-2">
+            {data.others.map((bill) => (
+              <BillRow key={bill.id} bill={bill} members={members} currentUserId={user.id} />
+            ))}
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }
