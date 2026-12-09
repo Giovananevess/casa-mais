@@ -1,8 +1,21 @@
-import { formatCurrency } from "@/lib/currency";
-import type { MonthBillsData } from "@/types/expenses";
+import Link from "next/link";
 
-export function OwnerSummary({ data }: { data: MonthBillsData }) {
+import { formatCurrency } from "@/lib/currency";
+import { cn } from "@/lib/utils";
+import type { MonthBillsData } from "@/types/expenses";
+import type { MonthIncomeData } from "@/types/income";
+
+export function OwnerSummary({
+  data,
+  income,
+  month,
+}: {
+  data: MonthBillsData;
+  income: MonthIncomeData["totals"];
+  month: string;
+}) {
   const { totals, owners } = data;
+  const left = income.cash - totals.total;
   const progress = totals.total > 0 ? Math.round((totals.paid / totals.total) * 100) : 0;
 
   return (
@@ -66,6 +79,37 @@ export function OwnerSummary({ data }: { data: MonthBillsData }) {
             </div>
           ))}
         </div>
+      )}
+      <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border p-3 text-center text-sm">
+        <Link
+          href={`/receitas?month=${month}`}
+          className="hover:bg-muted rounded-xl p-1 transition"
+        >
+          <p className="text-muted-foreground text-xs">Salários do mês</p>
+          <p className="font-semibold tabular-nums">{formatCurrency(income.cash)}</p>
+        </Link>
+        <div className="p-1">
+          <p className="text-muted-foreground text-xs">− Contas</p>
+          <p className="font-semibold tabular-nums">{formatCurrency(totals.total)}</p>
+        </div>
+        <div className="p-1">
+          <p className="text-muted-foreground text-xs">= Sobra</p>
+          <p
+            className={cn(
+              "font-semibold tabular-nums",
+              left >= 0
+                ? "text-emerald-700 dark:text-emerald-300"
+                : "text-red-700 dark:text-red-300",
+            )}
+          >
+            {formatCurrency(left)}
+          </p>
+        </div>
+      </div>
+      {income.benefits > 0 && (
+        <p className="text-muted-foreground mt-2 text-center text-xs">
+          + {formatCurrency(income.benefits)} em vales (refeição e alimentação), fora dessa conta.
+        </p>
       )}
     </section>
   );

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { dbError, fail, invalid, ok, uuid, withSession, type ActionResult } from "@/lib/actions";
 import { isHouseholdMember } from "@/lib/auth/ownership";
 import type { SessionContext } from "@/lib/auth/session";
-import { addMonths, firstDayOfMonth, lastDayOfMonth, todayISO } from "@/lib/dates";
+import { firstDayOfMonth, lastDayOfMonth, todayISO } from "@/lib/dates";
 import { revalidateAreas } from "@/lib/revalidate";
 import {
   billAmountSchema,
@@ -149,9 +149,9 @@ export async function saveInvoiceAction(
   if (!parsed.success) return invalid(parsed.error, "Revise o valor da fatura.");
 
   const { cardId, month, amount } = parsed.data;
-  // A fatura paga em `month` é a do mês anterior: o banco calcula o vencimento
-  // sempre no mês seguinte ao de referência.
-  const referenceMonth = firstDayOfMonth(addMonths(month, -1));
+  // A fatura de `month` reúne os gastos desse mês; o banco põe o vencimento
+  // no mês seguinte.
+  const referenceMonth = firstDayOfMonth(month);
 
   return withSession(async (context) => {
     const { supabase, householdId } = context;

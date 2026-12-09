@@ -33,14 +33,14 @@ describe("toMonthBill", () => {
     expect(toMonthBill(row(), "2026-12", "2026-12-01")?.kind).toBe("other");
   });
 
-  it("fatura aparece no mês em que vence (quando é paga)", () => {
+  it("fatura aparece no mês dos gastos, mesmo vencendo no mês seguinte", () => {
     const invoice = row({
       is_credit_card_invoice: true,
       reference_month: "2026-12-01",
       due_date: "2027-01-05",
     });
-    expect(toMonthBill(invoice, "2027-01", "2026-12-01")).not.toBeNull();
-    expect(toMonthBill(invoice, "2026-12", "2026-12-01")).toBeNull();
+    expect(toMonthBill(invoice, "2026-12", "2026-12-01")).not.toBeNull();
+    expect(toMonthBill(invoice, "2027-01", "2026-12-01")).toBeNull();
   });
 
   it("conta comum pertence ao mês do vencimento", () => {

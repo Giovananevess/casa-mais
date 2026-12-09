@@ -46,14 +46,19 @@ import type { HouseholdMember, MonthBill, MonthCard } from "@/types/expenses";
  * Peças compartilhadas
  * ------------------------------------------------------------------------ */
 
+/** "05/01" — mostra o mês porque a fatura vence no mês seguinte. */
+function shortDate(iso: string) {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
 function dueLabel(bill: MonthBill) {
-  if (bill.status === "paid") return `Vence dia ${Number(bill.due_date.slice(8, 10))}`;
+  if (bill.status === "paid") return `Venceu ${shortDate(bill.due_date)}`;
 
   const diff = daysBetween(todayISO(), bill.due_date);
   if (diff === 0) return "Vence hoje";
   if (diff === 1) return "Vence amanhã";
   if (diff < 0) return `Atrasada há ${Math.abs(diff)} dia(s)`;
-  return `Vence dia ${Number(bill.due_date.slice(8, 10))}`;
+  return `Vence ${shortDate(bill.due_date)}`;
 }
 
 function StatusIcon({ status, card }: { status: MonthBill["status"] | "empty"; card?: boolean }) {
@@ -381,7 +386,7 @@ function InvoiceForm({ card, month }: { card: MonthCard; month: string }) {
         </span>
         <Input
           inputMode="decimal"
-          placeholder="Valor da fatura"
+          placeholder="Total gasto"
           className="h-8 w-full pl-8 tabular-nums sm:w-36"
           value={value}
           onChange={(event) => setValue(event.target.value)}
@@ -417,8 +422,8 @@ export function InvoiceRow({
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{card.name}</p>
           <p className="text-muted-foreground mt-0.5 text-xs">
-            Fatura ainda não lançada
-            {card.due_day ? ` · vence dia ${card.due_day}` : ""}
+            Gastos do mês ainda não lançados
+            {card.due_day ? ` · vence dia ${card.due_day} do mês seguinte` : ""}
             {ownerName ? ` · ${ownerName}` : ""}
           </p>
         </div>

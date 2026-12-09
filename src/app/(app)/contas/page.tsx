@@ -11,6 +11,7 @@ import { EmptyState, PageSection } from "@/components/layout/page-section";
 import { getSessionContext } from "@/lib/auth/session";
 import { normalizeMonthValue } from "@/lib/calendar";
 import { getMonthBills } from "@/services/bills";
+import { getMonthIncome } from "@/services/income";
 import type { MonthBill } from "@/types/expenses";
 
 type PageProps = {
@@ -25,7 +26,11 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
   const { month: monthParam } = await searchParams;
   const month = normalizeMonthValue(monthParam);
 
-  const [{ user }, data] = await Promise.all([getSessionContext(), getMonthBills(month)]);
+  const [{ user }, data, income] = await Promise.all([
+    getSessionContext(),
+    getMonthBills(month),
+    getMonthIncome(month),
+  ]);
   const { members } = data;
 
   return (
@@ -43,12 +48,12 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
         </div>
       </section>
 
-      <OwnerSummary data={data} />
+      <OwnerSummary data={data} income={income.totals} month={month} />
 
       <PageSection
         icon={CreditCard}
         title="Cartões"
-        hint="Digite o total da fatura que vence neste mês."
+        hint="Total gasto no cartão neste mês. A fatura vence no mês seguinte, paga com o salário do fim do mês."
         total={sum(data.cards.flatMap((card) => (card.invoice ? [card.invoice] : [])))}
         action={
           <div className="flex items-center gap-1">

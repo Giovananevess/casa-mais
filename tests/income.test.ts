@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { simpleCardSchema, simpleIncomeSchema } from "@/lib/validations/income";
+import { incomeKindFromName, simpleCardSchema, simpleIncomeSchema } from "@/lib/validations/income";
 import { summarizeIncome, toMonthIncome } from "@/services/income";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -80,5 +80,17 @@ describe("validações simples", () => {
     expect(simpleIncomeSchema.safeParse({ ...ok, amount: 0 }).success).toBe(false);
     expect(simpleIncomeSchema.safeParse({ ...ok, date: "" }).success).toBe(false);
     expect(simpleIncomeSchema.safeParse({ ...ok, name: "a" }).success).toBe(false);
+  });
+});
+
+describe("incomeKindFromName", () => {
+  it("reconhece vales mesmo com o nome da pessoa", () => {
+    expect(incomeKindFromName("Vale-refeição Giovana")).toBe("meal_voucher");
+    expect(incomeKindFromName("VR")).toBe("meal_voucher");
+    expect(incomeKindFromName("Vale-alimentação Renato")).toBe("food_voucher");
+    expect(incomeKindFromName("VA Renato")).toBe("food_voucher");
+    expect(incomeKindFromName("Salário")).toBe("salary");
+    expect(incomeKindFromName("Freelance")).toBe("other");
+    expect(incomeKindFromName("Valéria pagou")).toBe("other");
   });
 });

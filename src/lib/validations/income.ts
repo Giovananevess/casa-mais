@@ -6,6 +6,18 @@ export const INCOME_KINDS = ["salary", "meal_voucher", "food_voucher", "other"] 
 export type IncomeKind = (typeof INCOME_KINDS)[number];
 
 /** Vale-refeição e vale-alimentação contam como benefício, não dinheiro. */
+/** Reconhece o tipo pelo nome, inclusive "Vale-refeição Giovana" ou "VA Renato". */
+export function incomeKindFromName(name: string): IncomeKind {
+  const text = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (/refei|\bvr\b/.test(text)) return "meal_voucher";
+  if (/alimenta|\bva\b/.test(text)) return "food_voucher";
+  if (/salario/.test(text)) return "salary";
+  return "other";
+}
+
 export const BENEFIT_KINDS: ReadonlySet<string> = new Set(["meal_voucher", "food_voucher"]);
 
 const amount = z

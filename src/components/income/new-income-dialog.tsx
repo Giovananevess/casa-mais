@@ -25,20 +25,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { currentMonth, todayISO } from "@/lib/dates";
 import { parseMoney } from "@/lib/money";
-import type { IncomeKind } from "@/lib/validations/income";
+import { incomeKindFromName } from "@/lib/validations/income";
 import type { HouseholdMember } from "@/types/expenses";
 
-/** Cada atalho já define o tipo (benefício ou dinheiro). */
-const PRESETS: Record<string, IncomeKind> = {
-  Salário: "salary",
-  "Vale-refeição": "meal_voucher",
-  "Vale-alimentação": "food_voucher",
-  Freelance: "other",
-};
-
-function kindFor(name: string): IncomeKind {
-  return PRESETS[name] ?? "other";
-}
+const PRESETS = ["Salário", "Vale-refeição", "Vale-alimentação", "Freelance"];
 
 function defaultDate(month: string) {
   return month === currentMonth() ? todayISO() : `${month}-05`;
@@ -84,7 +74,7 @@ export function NewIncomeDialog({
     startTransition(async () => {
       const result = await createSimpleIncomeAction({
         name,
-        kind: kindFor(name.trim()),
+        kind: incomeKindFromName(name),
         amount: parsedAmount,
         date,
         ownerId,
@@ -135,7 +125,7 @@ export function NewIncomeDialog({
               onChange={(event) => setName(event.target.value)}
               aria-invalid={Boolean(errors.name)}
             />
-            <SuggestionChips options={Object.keys(PRESETS)} value={name} onPick={setName} />
+            <SuggestionChips options={PRESETS} value={name} onPick={setName} />
             <FieldError message={errors.name?.[0]} />
           </div>
 
