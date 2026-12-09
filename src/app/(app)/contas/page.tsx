@@ -96,7 +96,7 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
       <Section
         icon={CreditCard}
         title="Cartões"
-        hint="Digite o total da fatura de cada cartão quando ela fechar."
+        hint="Digite o total da fatura que vence neste mês."
         total={sum(data.cards.flatMap((card) => (card.invoice ? [card.invoice] : [])))}
         action={
           <Button
@@ -157,7 +157,7 @@ export default async function ContasDoMesPage({ searchParams }: PageProps) {
         <Section
           icon={StickyNote}
           title="Outras contas"
-          hint="Contas que aparecem só neste mês."
+          hint="Parcelas e contas que aparecem só neste mês."
           total={sum(data.others)}
         >
           <ul className="space-y-2">

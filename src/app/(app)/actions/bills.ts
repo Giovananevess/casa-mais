@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { dbError, fail, invalid, ok, uuid, withSession, type ActionResult } from "@/lib/actions";
 import { isHouseholdMember } from "@/lib/auth/ownership";
-import { firstDayOfMonth, lastDayOfMonth, todayISO } from "@/lib/dates";
+import type { SessionContext } from "@/lib/auth/session";
+import { addMonths, firstDayOfMonth, lastDayOfMonth, todayISO } from "@/lib/dates";
 import { revalidateAreas } from "@/lib/revalidate";
 import {
   billAmountSchema,
@@ -13,6 +14,59 @@ import {
   invoiceSchema,
   type BillInput,
 } from "@/lib/validations/bills";
+
+/**
+ * Mantém a parte de cada pessoa (expense_splits) igual ao valor da conta.
+ * Com `ownerId`, uma conta de um dono só passa a ser 100% desse dono.
+ */
+async function syncSplits(
+  supabase: SessionContext["supabase"],
+  expenseId: string,
+  amount: number,
+  ownerId?: string,
+) {
+  const { data: splits, error } = await supabase
+    .from("expense_splits")
+    .select("id, percentage")
+    .eq("expense_id", expenseId)
+    .order("id");
+
+  if (error || !splits) {
+    console.error("[bills] não foi possível ler a divisão da conta", error);
+    return;
+  }
+
+  if (ownerId && splits.length === 0) {
+    await supabase.from("expense_splits").insert({
+      expense_id: expenseId,
+      user_id: ownerId,
+      percentage: 100,
+      amount,
+      paid_amount: 0,
+      settled: false,
+    });
+    return;
+  }
+
+  if (ownerId && splits.length === 1) {
+    await supabase
+      .from("expense_splits")
+      .update({ user_id: ownerId, percentage: 100, amount })
+      .eq("id", splits[0].id);
+    return;
+  }
+
+  // Divisão entre várias pessoas: reparte pelo percentual, o resto vai para a última.
+  let assigned = 0;
+  for (const [index, split] of splits.entries()) {
+    const share =
+      index === splits.length - 1
+        ? Math.round((amount - assigned) * 100) / 100
+        : Math.round(amount * Number(split.percentage)) / 100;
+    assigned += share;
+    await supabase.from("expense_splits").update({ amount: share }).eq("id", split.id);
+  }
+}
 
 /**
  * Cadastro simplificado de conta: só nome, valor, vencimento e dono.
@@ -95,11 +149,16 @@ export async function saveInvoiceAction(
   if (!parsed.success) return invalid(parsed.error, "Revise o valor da fatura.");
 
   const { cardId, month, amount } = parsed.data;
+  // A fatura paga em `month` é a do mês anterior: o banco calcula o vencimento
+  // sempre no mês seguinte ao de referência.
+  const referenceMonth = firstDayOfMonth(addMonths(month, -1));
 
-  return withSession(async ({ supabase, householdId }) => {
+  return withSession(async (context) => {
+    const { supabase, householdId } = context;
+
     const { data: card, error: cardError } = await supabase
       .from("accounts")
-      .select("id, name")
+      .select("id, name, owner_user_id, owner_id")
       .eq("id", cardId)
       .eq("household_id", householdId)
       .eq("account_type", "credit_card")
@@ -114,7 +173,7 @@ export async function saveInvoiceAction(
       .eq("household_id", householdId)
       .eq("credit_card_id", cardId)
       .eq("is_credit_card_invoice", true)
-      .eq("reference_month", firstDayOfMonth(month))
+      .eq("reference_month", referenceMonth)
       .neq("status", "cancelled")
       .limit(1)
       .maybeSingle();
@@ -133,18 +192,30 @@ export async function saveInvoiceAction(
         .eq("household_id", householdId);
 
       if (error) return dbError(error, "Não foi possível atualizar a fatura.");
+      await syncSplits(supabase, existing.id, amount);
 
       revalidateAreas("expenses");
       return ok(`Fatura do ${card.name} atualizada.`);
     }
 
-    const { error } = await supabase.rpc("create_credit_card_invoice", {
+    const { data: invoiceId, error } = await supabase.rpc("create_credit_card_invoice", {
       p_credit_card_id: cardId,
-      p_reference_month: firstDayOfMonth(month),
+      p_reference_month: referenceMonth,
       p_amount: amount,
     });
 
     if (error) return dbError(error, "Não foi possível lançar a fatura.");
+
+    // A função do banco cria a fatura sem dono: ela fica com quem tem o cartão.
+    const ownerId = card.owner_user_id ?? card.owner_id ?? context.user.id;
+    if (invoiceId) {
+      await supabase
+        .from("expenses")
+        .update({ paid_by: ownerId })
+        .eq("id", invoiceId as string)
+        .eq("household_id", householdId);
+      await syncSplits(supabase, invoiceId as string, amount, ownerId);
+    }
 
     revalidateAreas("expenses");
     return ok(`Fatura do ${card.name} lançada.`);
@@ -175,6 +246,8 @@ export async function updateBillAmountAction(
       return fail("Conta não encontrada ou já paga. Desfaça o pagamento para alterar o valor.");
     }
 
+    await syncSplits(supabase, expenseId, amount);
+
     revalidateAreas("expenses");
     return ok("Valor atualizado.");
   });
@@ -203,10 +276,14 @@ export async function updateBillOwnerAction(
       .update({ paid_by: ownerId, updated_at: new Date().toISOString() })
       .eq("id", expenseId)
       .eq("household_id", householdId)
-      .select("id, recurring_expense_id");
+      .select("id, amount, split_type, recurring_expense_id");
 
     if (error) return dbError(error, "Não foi possível trocar o dono.");
     if (!data?.length) return fail("Conta não encontrada.");
+
+    if (data[0].split_type !== "equal") {
+      await syncSplits(supabase, expenseId, Number(data[0].amount), ownerId);
+    }
 
     const recurringId = data[0].recurring_expense_id as string | null;
 

@@ -1,5 +1,5 @@
 import { getSessionContext } from "@/lib/auth/session";
-import { firstDayOfMonth, monthRange, todayISO } from "@/lib/dates";
+import { monthRange, todayISO } from "@/lib/dates";
 import { firstRelation } from "@/lib/supabase/relations";
 import { getExpenseFormOptions } from "@/services/expenses";
 import { getCreditCards } from "@/services/finance";
@@ -32,13 +32,8 @@ export function toMonthBill(row: ExpenseRow, month: string, today: string): Mont
   const kind = kindOf(row);
   const { startDate, endDate } = monthRange(month);
 
-  // Fatura pertence ao mês de referência; as demais contas, ao mês do vencimento.
-  const belongs =
-    kind === "card"
-      ? row.reference_month.slice(0, 7) === month
-      : row.due_date >= startDate && row.due_date <= endDate;
-
-  if (!belongs) return null;
+  // Toda conta, inclusive a fatura, pertence ao mês em que vence (= quando é paga).
+  if (row.due_date < startDate || row.due_date > endDate) return null;
 
   const paid = row.status === "paid";
   const overdue = !paid && (row.status === "overdue" || row.due_date < today);
@@ -116,9 +111,8 @@ export async function getMonthBills(month: string): Promise<MonthBillsData> {
       )
       .eq("household_id", householdId)
       .neq("status", "cancelled")
-      .or(
-        `and(due_date.gte.${startDate},due_date.lte.${endDate}),reference_month.eq.${firstDayOfMonth(month)}`,
-      ),
+      .gte("due_date", startDate)
+      .lte("due_date", endDate),
     getCreditCards(),
     getExpenseFormOptions(),
   ]);

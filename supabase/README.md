@@ -3,8 +3,8 @@
 | Arquivo                                            | O que é                                                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `schema.sql`                                       | Referência das tabelas do schema `public` (exportado em 2026-11-12). Só leitura, não execute.    |
-| `migrations/20261112000000_alinhar_schema_com_app.sql` | Corrige incompatibilidades entre banco e app e adiciona índices. **Precisa ser aplicada.**   |
-| `migrations/20261112010000_corrigir_rls.sql`       | Fecha políticas de RLS que deixavam dados de todas as casas abertos. **Precisa ser aplicada.** |
+| `migrations/20261112000000_alinhar_schema_com_app.sql` | Corrige incompatibilidades entre banco e app e adiciona índices. **Aplicada em 09/12/2026.** |
+| `migrations/20261112010000_corrigir_rls.sql`       | Fecha políticas de RLS que deixavam dados de todas as casas abertos. **Aplicada em 09/12/2026.** |
 
 Ainda faltam no repositório as **funções (RPC) e os triggers**. Veja "Exportar o que falta" abaixo.
 
